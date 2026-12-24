@@ -9,3 +9,6 @@ node_modules/
 
 # Local Netlify folder
 .netlify
+
+# Local database files
+backend/examportal.db
