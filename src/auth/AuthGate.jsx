@@ -74,10 +74,11 @@ export default function AuthGate({
 
       let payload;
       try {
-        payload = await response.json();
+        const responseText = await response.text();
+        payload = responseText ? JSON.parse(responseText) : {};
       } catch {
         throw new Error(
-          "The server returned an invalid response. Check that the backend is running.",
+          `The API returned an unexpected HTTP ${response.status} response. Check that VITE_API_BASE_URL points to the backend and that the API is running.`,
         );
       }
 
@@ -130,9 +131,11 @@ export default function AuthGate({
       onAuthenticated?.(payload.user);
     } catch (requestError) {
       setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Something went wrong. Please try again.",
+        requestError instanceof TypeError
+          ? "Could not reach the API. Check the backend URL and your internet connection."
+          : requestError instanceof Error
+            ? requestError.message
+            : "Something went wrong. Please try again.",
       );
     } finally {
       setBusy(false);

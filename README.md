@@ -41,23 +41,26 @@ Run frontend checks with `npm test`, `npm run lint`, and `npm run build`; run ba
 
 The site supports these two deployment layouts:
 
-### Vercel frontend + Render backend
+### Vercel frontend + API
 
-The repository-root `vercel.json` deploys the Vite frontend only. `/admin` and nested `/admin/*` paths rewrite to the SPA entry point so direct visits and refreshes load the app. The Express backend is a separate Render web service defined in `render.yaml`; Vercel does not run that backend for this configuration.
+Vercel deploys the Vite frontend and the Express backend together. The function in `api/[...path].js` sends `/api/*` requests to the existing backend app; `/admin` and nested `/admin/*` paths rewrite to the SPA entry point.
 
-1. Create a Render service from this repository using the `render.yaml` Blueprint. Set `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGINS` in the Render service environment. Set `CORS_ORIGINS` to the exact HTTPS origin(s) of the Vercel site, comma-separated, with no paths. The blueprint sets `COOKIE_SAME_SITE=none` for the cross-site Vercel-to-Render cookie and `NODE_ENV=production`.
-2. In MongoDB Atlas, create a least-privilege database user for the app and allow the Render service's outbound IP addresses (or static egress addresses supported by the selected Render plan). Do not use `localhost` or expose the connection string to the browser.
-3. In Vercel, keep the project root at the repository root and use the Vite framework. Set the build environment variable `VITE_API_BASE_URL` to the Render service origin only (for example `https://<service>.onrender.com`, without `/api` or a trailing slash). It is a public API origin, not a secret. Do not set `MONGODB_URI`, `JWT_SECRET`, or SMTP credentials in Vercel's frontend build environment.
-4. Configure `MONGODB_URI` and a unique `JWT_SECRET` in Render's production environment; generate a secret with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`. Never put it in `VITE_*` variables. Provision the first administrator from a trusted terminal that can reach the database using `npm run admin:create` in `backend/`, or from the backend host's shell if available. Redeploy both services after changing configuration.
-5. Gmail password recovery is preconfigured in `render.yaml` for `kuninavya@gmail.com` using `smtp.gmail.com:587`. Before enabling it, turn on Google 2-Step Verification and create an App Password; enter that value as `SMTP_PASSWORD` in Render's backend environment (never use the regular Gmail password). Set `PUBLIC_BASE_URL` there to the deployed HTTPS frontend origin. The app returns recovery unavailable until both values are present.
+1. Import the repository root as the Vercel project root and use the Vite framework preset.
+2. In Vercel's Production environment, set `MONGODB_URI` to the MongoDB Atlas connection string and `JWT_SECRET` to a unique random secret of at least 32 bytes. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`. Keep both values server-side; never use `VITE_*` for secrets.
+3. Configure Atlas Network Access to allow the Vercel function's outbound IP addresses. Use static egress IPs if available for your Vercel plan. The database remains hosted in MongoDB Atlas; Vercel runs the website and API, not MongoDB.
+4. Leave `VITE_API_BASE_URL` unset so the frontend calls the same-origin Vercel API. `CORS_ORIGINS` is only needed if another website origin calls this API. `COOKIE_SAME_SITE` can remain at its default (`lax`) for same-origin requests.
+5. To enable password recovery, add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `PUBLIC_BASE_URL` to Vercel's Production environment. Use a provider app password where applicable and set `PUBLIC_BASE_URL` to the deployed HTTPS site origin. Recovery remains unavailable until configured.
+6. Provision the first administrator from a trusted terminal configured to use the production database with `npm run admin:create` in `backend/`. Redeploy after changing Vercel environment variables.
+
+After deployment, verify `https://<your-vercel-domain>/api/health` returns HTTP 200 and `"database":"connected"`. HTTP 503 indicates a missing runtime setting or an unavailable database; check Vercel function logs and Atlas network access.
 
 ### Netlify frontend + function backend
 
 Use the repository root as the Netlify base directory. `netlify.toml` builds the Vite frontend into `dist`, packages the Express app as a Netlify Function, and proxies same-origin `/api/*` requests. Leave `VITE_API_BASE_URL` unset for this layout. Add `MONGODB_URI`, `JWT_SECRET`, and `NODE_ENV=production` to the Netlify environment with Function scope; add `CORS_ORIGINS` only if another origin will call the API. Add the SMTP variables above only if password recovery should work. Redeploy after changing variables. If the site is intended to be public, disable Netlify Team protection.
 
-For Netlify, verify the site URL's `/api/health`; for Vercel + Render, verify the Render service origin's `/api/health`. A healthy backend responds with HTTP 200 and `"database":"connected"`. HTTP 503 means a required runtime secret is absent or the database is unavailable; check backend runtime logs, Atlas network access, and the environment-variable scope. Vite's `localhost:5000` proxy is for local development only.
+For either deployment, verify the deployed site's `/api/health`. A healthy backend responds with HTTP 200 and `"database":"connected"`. HTTP 503 means a required runtime secret is absent or the database is unavailable; check function logs, Atlas network access, and the environment-variable scope. Vite's `localhost:5000` proxy is for local development only.
 
-`MONGODB_URI`, `JWT_SECRET`, and SMTP credentials are backend-only secrets. `CORS_ORIGINS` is a comma-separated allowlist of exact browser origins. `COOKIE_SAME_SITE` defaults to `lax`; use `none` only with HTTPS when the frontend and backend are on different sites. `PORT` is supplied by the backend host. The Vercel project in this repository is intentionally frontend-only; deploy its API separately using the Render blueprint or another Node.js host.
+`MONGODB_URI`, `JWT_SECRET`, and SMTP credentials are backend-only secrets. `CORS_ORIGINS` is a comma-separated allowlist of exact browser origins. `COOKIE_SAME_SITE` defaults to `lax`; use `none` only with HTTPS when the frontend and backend are on different sites. `PORT` is supplied by the backend host.
 
 Before accepting public traffic, configure host/WAF rate limits for registration, login, and password recovery. This repository does not use a process-local rate limiter because it would not reliably protect serverless or scaled backend instances.
 
