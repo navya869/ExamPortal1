@@ -13,14 +13,24 @@ const tokenLifetimeMs = 24 * 60 * 60 * 1000;
 const resetTokenLifetimeMs = 60 * 60 * 1000;
 const resetRequestCooldownMs = 60 * 1000;
 const genericResetMessage = "If an account exists for that email, a reset link will be sent.";
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || "lax").toLowerCase();
 
-const authCookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
-  path: "/",
-  maxAge: tokenLifetimeMs,
-};
+if (!["lax", "strict", "none"].includes(cookieSameSite)) {
+  throw new Error("COOKIE_SAME_SITE must be lax, strict, or none");
+}
+
+function authCookieOptions(req) {
+  const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0].trim();
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production" ||
+      cookieSameSite === "none" ||
+      req.secure ||
+      forwardedProtocol === "https",
+    sameSite: cookieSameSite,
+    path: "/",
+  };
+}
 
 function sendError(res, status, message) {
   return res.status(status).json({ success: false, message });
@@ -192,7 +202,10 @@ exports.login = async (req, res) => {
     );
 
     return res
-      .cookie(cookieName, token, authCookieOptions)
+      .cookie(cookieName, token, {
+        ...authCookieOptions(req),
+        maxAge: tokenLifetimeMs,
+      })
       .json({
         success: true,
         message: "Login successful",
@@ -236,12 +249,7 @@ exports.logout = async (req, res) => {
     }
   }
 
-  return res.clearCookie(cookieName, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    })
+  return res.clearCookie(cookieName, authCookieOptions(req))
     .json({ success: true, message: "Logout successful" });
 };
 
@@ -370,12 +378,7 @@ exports.resetPassword = async (req, res) => {
     }
 
     return res
-      .clearCookie(cookieName, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-      })
+      .clearCookie(cookieName, authCookieOptions(req))
       .json({ success: true, message: "Password reset successful. Please sign in." });
   } catch (error) {
     console.error("Password reset failed:", error.name || "UnknownError");

@@ -6,6 +6,11 @@ const nodemailer = require("nodemailer");
 const ActivityEvent = require("../models/ActivityEvent");
 const StudentSession = require("../models/StudentSession");
 const User = require("../models/user");
+const corsTestOrigin = "https://portal.example.test";
+process.env.CORS_ORIGINS = [
+  process.env.CORS_ORIGINS,
+  corsTestOrigin,
+].filter(Boolean).join(",");
 const app = require("../server");
 
 const userId = "507f1f77bcf86cd799439011";
@@ -118,6 +123,25 @@ after(() => {
   ActivityEvent.create = originalActivityCreate;
   nodemailer.createTransport = originalCreateTransport;
   server.close();
+});
+
+test("CORS reflects only explicitly allowed origins and permits credentialed requests", async () => {
+  const allowedResponse = await fetch(`${baseUrl}/api/health`, {
+    headers: { Origin: corsTestOrigin },
+  });
+  assert.equal(allowedResponse.headers.get("access-control-allow-origin"), corsTestOrigin);
+  assert.equal(allowedResponse.headers.get("access-control-allow-credentials"), "true");
+
+  const rejectedResponse = await fetch(`${baseUrl}/api/health`, {
+    headers: { Origin: "https://untrusted.example.test" },
+  });
+  assert.equal(rejectedResponse.headers.get("access-control-allow-origin"), null);
+
+  const rejectedMutation = await fetch(`${baseUrl}/api/auth/logout`, {
+    method: "POST",
+    headers: { Origin: "https://untrusted.example.test" },
+  });
+  assert.equal(rejectedMutation.status, 403);
 });
 
 test("registration and login return JSON and keep the JWT in an HttpOnly cookie", async () => {

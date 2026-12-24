@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./auth.css";
+import { apiFetch } from "../lib/api.js";
 
 const API_URL = "/api/auth";
 
@@ -65,7 +66,7 @@ export default function AuthGate({
             ? { resetToken, password, confirmation }
             : { email: email.trim(), password };
 
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -115,7 +116,7 @@ export default function AuthGate({
       }
 
       if (requiredRole && payload.user.role !== requiredRole) {
-        const logoutResponse = await fetch(`${API_URL}/logout`, { method: "POST" });
+        const logoutResponse = await apiFetch(`${API_URL}/logout`, { method: "POST" });
         if (!logoutResponse.ok) {
           throw new Error("The account role is not permitted here, and sign-out did not complete.");
         }

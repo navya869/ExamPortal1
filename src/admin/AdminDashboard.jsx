@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { examFormats } from '../data/catalog.js'
 import { localFreePapers } from '../data/localPapers.js'
 import { createPaidPaper } from '../data/paidPapers.js'
+import { apiFetch } from '../lib/api.js'
 import './admin.css'
 
 function percentage(value) {
@@ -36,7 +37,7 @@ function responseMessage(payload, fallback) {
 }
 
 async function fetchAdminData(path, fallback) {
-  const response = await fetch(path)
+  const response = await apiFetch(path)
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(responseMessage(payload, fallback))
@@ -202,7 +203,7 @@ export default function AdminDashboard({ admin, onClose, onSignOut }) {
 
     setSavingPaper(true)
     try {
-      const response = await fetch('/api/admin/papers', {
+      const response = await apiFetch('/api/admin/papers', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

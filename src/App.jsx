@@ -5,6 +5,7 @@ import { getExamSuggestions, searchExams } from './data/examSearch.js'
 import { LOCAL_ATTEMPTS_KEY } from './portal/localExamStore.js'
 import { localFreePapers } from './data/localPapers.js'
 import AuthGate from './auth/AuthGate.jsx'
+import { apiFetch } from './lib/api.js'
 
 const Portal = lazy(() => import('./portal/LocalPortal.jsx'))
 const AdminDashboard = lazy(() => import('./admin/AdminDashboard.jsx'))
@@ -487,7 +488,7 @@ function Footer() {
   useEffect(() => {
     let active = true
 
-    fetch('/api/health')
+    apiFetch('/api/health')
       .then((response) => {
         if (!response.ok) throw new Error('Backend health check failed')
         return response.json()
@@ -585,7 +586,7 @@ function App() {
   }
 
   async function signOut() {
-    const response = await fetch('/api/auth/logout', { method: 'POST' })
+    const response = await apiFetch('/api/auth/logout', { method: 'POST' })
     if (!response.ok) throw new Error('Unable to sign out. Please try again.')
     setStudent(null)
     setExamIntent(null)

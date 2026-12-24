@@ -20,6 +20,7 @@ import {
   writeLocalAttempts,
 } from './localExamStore.js'
 import { resultFeedback } from './resultFeedback.js'
+import { apiFetch } from '../lib/api.js'
 import './portal.css'
 
 const warningLimit = 5
@@ -172,7 +173,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
   const [submissionSyncError, setSubmissionSyncError] = useState('')
   const trackActivity = useCallback((eventType, details = {}) => {
     const request = activityQueueRef.current.catch(() => {}).then(async () => {
-      const response = await fetch('/api/activity', {
+      const response = await apiFetch('/api/activity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventType, details }),
@@ -191,7 +192,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
   }, [])
   const saveStudentData = useCallback((changes) => {
     const request = dataSaveQueueRef.current.catch(() => {}).then(async () => {
-      const response = await fetch('/api/student/data', {
+      const response = await apiFetch('/api/student/data', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(changes),
@@ -219,7 +220,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
       throw new Error('This saved attempt does not contain a complete result.')
     }
     const mistakes = attemptMistakes(attempt, paper)
-    const response = await fetch('/api/results', {
+    const response = await apiFetch('/api/results', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -281,7 +282,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
           accessType: legacy.accessType === 'paid' || paper?.accessType === 'paid' ? 'paid' : 'free',
           mistakes: attemptMistakes(legacy, paper),
         }
-        const response = await fetch(`/api/attempts/${encodeURIComponent(legacy.id)}`, {
+        const response = await apiFetch(`/api/attempts/${encodeURIComponent(legacy.id)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(migratedAttempt),
@@ -347,12 +348,12 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
   useEffect(() => {
     let active = true
     Promise.all([
-      fetch('/api/attempts').then(async (response) => {
+      apiFetch('/api/attempts').then(async (response) => {
         const payload = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'Could not load saved attempts.')
         return payload.attempts || []
       }),
-      fetch('/api/student/data').then(async (response) => {
+      apiFetch('/api/student/data').then(async (response) => {
         const payload = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'Could not load your account data.')
         return payload
@@ -389,7 +390,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
 
   useEffect(() => {
     const recordPortalExit = () => {
-      fetch('/api/activity', {
+      apiFetch('/api/activity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventType: 'portal_exited' }),
@@ -406,7 +407,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
 
   useEffect(() => {
     let active = true
-    fetch('/api/payments/purchases')
+    apiFetch('/api/payments/purchases')
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'Could not load purchases.')
@@ -429,7 +430,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
 
   useEffect(() => {
     let active = true
-    fetch('/api/papers/available')
+    apiFetch('/api/papers/available')
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'Could not load published question papers.')
@@ -454,7 +455,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
 
   function persistAttempt(attempt) {
     const request = dataSaveQueueRef.current.catch(() => {}).then(async () => {
-      const response = await fetch(`/api/attempts/${encodeURIComponent(attempt.id)}`, {
+      const response = await apiFetch(`/api/attempts/${encodeURIComponent(attempt.id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(attempt),
@@ -703,7 +704,7 @@ export default function LocalPortal({ onClose, examIntent, onExamIntentHandled, 
   async function clearSavedAttempts() {
     if (!window.confirm('Clear all attempts and results saved to your account? This cannot be undone.')) return
     try {
-      const response = await fetch('/api/attempts', { method: 'DELETE' })
+      const response = await apiFetch('/api/attempts', { method: 'DELETE' })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof payload.message === 'string' ? payload.message : 'Unable to clear saved attempts.')
       attemptsRef.current = []
@@ -1600,7 +1601,7 @@ function LocalPaidLockDialog({ format, onClose, purchased, student, onPurchased,
     setBusy(true)
     try {
       await loadRazorpayScript()
-      const orderResponse = await fetch('/api/payments/orders', {
+      const orderResponse = await apiFetch('/api/payments/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1629,7 +1630,7 @@ function LocalPaidLockDialog({ format, onClose, purchased, student, onPurchased,
         handler: async (response) => {
           setBusy(true)
           try {
-            const verifyResponse = await fetch('/api/payments/verify', {
+            const verifyResponse = await apiFetch('/api/payments/verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
