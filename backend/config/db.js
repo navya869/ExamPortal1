@@ -11,6 +11,7 @@ const connectDB = async () => {
     maxIdleTimeMS: 60000,
     serverSelectionTimeoutMS: 10000,
     connectTimeoutMS: 10000,
+    secureProtocol: "TLSv1_2_method",
   });
   console.log("Database connected successfully");
 };
